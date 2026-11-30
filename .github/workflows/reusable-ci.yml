@@ -340,7 +340,7 @@ jobs:
       # Self-hosted runners keep their workspace between jobs: empty it when the job ends, whatever its result.
       - name: Clean the runner
         if: ${{ always() && inputs.runner == 'self-hosted' }}
-        uses: atos-actions/clean-self-hosted-runner@4e721c03ebc4eef7beeed088ad4062e3790ef2ae # v1.4.43
+        uses: atos-actions/clean-self-hosted-runner@ceea419e328d7d6875e07b6105ba42a1062b8180 # v1.4.46
   pack:
     needs: version
     runs-on: ${{ matrix.os }}
@@ -565,7 +565,7 @@ jobs:
       # Self-hosted runners keep their workspace between jobs: empty it when the job ends, whatever its result.
       - name: Clean the runner
         if: ${{ always() && matrix.os == 'self-hosted' }}
-        uses: atos-actions/clean-self-hosted-runner@4e721c03ebc4eef7beeed088ad4062e3790ef2ae # v1.4.43
+        uses: atos-actions/clean-self-hosted-runner@ceea419e328d7d6875e07b6105ba42a1062b8180 # v1.4.46
   publish-nuget:
     name: Publish packages (${{ inputs.channel }})
     needs: [version, pack]
@@ -757,7 +757,7 @@ jobs:
       # Self-hosted runners keep their workspace between jobs: empty it when the job ends, whatever its result.
       - name: Clean the runner
         if: ${{ always() && inputs.runner == 'self-hosted' }}
-        uses: atos-actions/clean-self-hosted-runner@4e721c03ebc4eef7beeed088ad4062e3790ef2ae # v1.4.43
+        uses: atos-actions/clean-self-hosted-runner@ceea419e328d7d6875e07b6105ba42a1062b8180 # v1.4.46
 
   cleanup-nuget-artifacts:
     name: Delete run artifacts
@@ -790,4 +790,4 @@ jobs:
       # Self-hosted runners keep their workspace between jobs: empty it when the job ends, whatever its result.
       - name: Clean the runner
         if: ${{ always() && inputs.runner == 'self-hosted' }}
-        uses: atos-actions/clean-self-hosted-runner@4e721c03ebc4eef7beeed088ad4062e3790ef2ae # v1.4.43
+        uses: atos-actions/clean-self-hosted-runner@ceea419e328d7d6875e07b6105ba42a1062b8180 # v1.4.46
