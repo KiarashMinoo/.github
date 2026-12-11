@@ -122,9 +122,9 @@ jobs:
           # =====================================================
           CONFIG.MAX_DESCRIPTION_TOKENS: "300"
 
-          CONFIG.CUSTOM_MODEL_MAX_TOKENS: "12000"
-          CONFIG.MAX_MODEL_TOKENS: "12000"
-          CONFIG.MAX_CONTEXT_TOKENS: "16000"
+          CONFIG.CUSTOM_MODEL_MAX_TOKENS: "32000"
+          CONFIG.MAX_MODEL_TOKENS: "32000"
+          CONFIG.MAX_CONTEXT_TOKENS: "32000"
 
           CONFIG.TEMPERATURE: "0"
 
