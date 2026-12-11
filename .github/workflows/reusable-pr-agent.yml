@@ -34,7 +34,7 @@ concurrency:
 jobs:
   pr-agent:
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 8
+    timeout-minutes: 15
 
     steps:
       - name: Stagger provider requests
@@ -69,11 +69,20 @@ jobs:
           # =====================================================
           # Primary Model (Fastest Free)
           # Free models were checked against OpenRouter's /api/v1/models
-          # (":free" slugs) and NVIDIA's /v1/models on 9 December 2026.
+          # (":free" slugs) and NVIDIA's /v1/models, then each slug got a live
+          # chat completion, on 11 December 2026. Removed after that test:
+          # nvidia_nim google/gemma-3-12b-it (404), nvidia_nim z-ai/glm-5.3-flash
+          # (no reply within 45s) and the OpenRouter ultra :free slug (502).
+          # A second test with a ~9.8k-token review prompt (no output cap)
+          # also removed nvidia_nim minimax-m3.1-flash, kimi-k3.1-pro,
+          # mistral-large-4 and nemotron-3-nano-omni (no reply in 125s) and
+          # the OpenRouter nano-omni :free slug (267s). Measured latencies:
+          # laguna 12s, lightning:free 27s, super-vl:free 37s, free router
+          # 40s, lightning NIM 42s, super-vl NIM 57s, ultra NIM 57s, muse 60s.
           # Free slugs are withdrawn or moved to paid often; when a run
           # fails with 404 or 410 on every model, check both lists again.
           # =====================================================
-          CONFIG.MODEL: openrouter/nvidia/nemotron-3.5-lightning:free
+          CONFIG.MODEL: nvidia_nim/poolside/laguna-xs-2.1
 
           # =====================================================
           # Extended Fallback Models
@@ -84,21 +93,15 @@ jobs:
           # =====================================================
           CONFIG.FALLBACK_MODELS: >
             [
-              "nvidia_nim/nvidia/nemotron-3.5-lightning-30b-a3b",
-              "nvidia_nim/z-ai/glm-5.3-flash",
-              "openrouter/google/gemma-4-26b-a4b-it:free",
-              "nvidia_nim/minimaxai/minimax-m3.1-flash",
-              "openrouter/google/gemma-4-31b-it:free",
-              "nvidia_nim/poolside/laguna-xs-2.1",
+              "openrouter/nvidia/nemotron-3.5-lightning:free",
               "openrouter/nvidia/nemotron-3.5-super-vl:free",
+              "openrouter/openrouter/free",
+              "nvidia_nim/nvidia/nemotron-3.5-lightning-30b-a3b",
               "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b",
-              "openrouter/meta/muse-ember-1.1:free",
-              "nvidia_nim/mistralai/mistral-large-4-1t-a52b",
-              "nvidia_nim/moonshotai/kimi-k3.1-pro",
-              "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
               "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
-              "nvidia_nim/google/gemma-3-12b-it",
-              "openrouter/openrouter/free"
+              "openrouter/meta/muse-ember-1.1:free",
+              "openrouter/google/gemma-4-26b-a4b-it:free",
+              "openrouter/google/gemma-4-31b-it:free"
             ]
 
           # =====================================================
@@ -108,7 +111,7 @@ jobs:
           # quota failure does not hammer every model on the same endpoint.
           # =====================================================
           LITELLM.DROP_PARAMS: "true"
-          CONFIG.AI_TIMEOUT: "30"
+          CONFIG.AI_TIMEOUT: "75"
 
           # Retry GitHub API secondary-rate-limit responses independently of
           # model-provider failover.
