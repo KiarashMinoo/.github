@@ -49,6 +49,9 @@ jobs:
           sleep "$delay"
 
       - name: PR Agent Review
+        # Docker action: its Dockerfile is FROM pragent/pr-agent:github_action, a
+        # rolling tag, so the code that runs can differ from v0.48.0. Pinning the
+        # image by digest is a separate follow-up.
         uses: The-PR-Agent/pr-agent@v0.48.0
 
         env:
