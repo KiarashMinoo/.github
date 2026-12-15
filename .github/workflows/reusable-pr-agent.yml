@@ -50,7 +50,7 @@ jobs:
 
       - name: PR Agent Review
         # Docker action: its Dockerfile is FROM pragent/pr-agent:github_action, a
-        # rolling tag, so the code that runs can differ from v0.48.0. Pinning the
+        # rolling tag, so the code that runs can differ from v0.51.0. Pinning the
         # image by digest is a separate follow-up.
         uses: The-PR-Agent/pr-agent@v0.51.0
 
@@ -130,9 +130,9 @@ jobs:
           # Only /review runs on a push, so a push costs one model call and
           # leaves the PR description alone. The value must be a list: a
           # missing key falls back to github_app.push_commands, which is
-          # ["/describe", "/review"]. Merge commits and bot pushes are
-          # skipped by PR-Agent's defaults
-          # (push_trigger_ignore_merge_commits / _bot_commits = true).
+          # ["/describe", "/review"]. A push that only merges the base branch
+          # ("Update branch") and pushes by bots are skipped by PR-Agent's
+          # defaults (push_trigger_ignore_merge_commits / _bot_commits = true).
           # =====================================================
           GITHUB_ACTION_CONFIG.HANDLE_PUSH_TRIGGER: "true"
           GITHUB_ACTION_CONFIG.PUSH_COMMANDS: '["/review"]'
