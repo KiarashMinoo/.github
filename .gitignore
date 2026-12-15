@@ -9,3 +9,7 @@ Thumbs.db
 
 # AI tooling
 .claude/
+
+
+.env
+.env.*

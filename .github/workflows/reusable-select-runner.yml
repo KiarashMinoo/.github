@@ -1,0 +1,110 @@
+name: Reusable runner selection
+
+# Picks where a caller's short jobs run: a GitHub-hosted runner while the account still has included Actions minutes left this
+# month, the self-hosted runner once they are nearly used up. Private repositories on the Free plan get a fixed number of
+# GitHub-hosted minutes a month; when they run out, hosted jobs stop starting, so callers fall back before that happens.
+#
+# The decision reads the enhanced billing platform's usage report (GET /organizations/{org}/settings/billing/usage). That needs a
+# fine-grained token from an organization owner with the "Administration" organization permission (read only), passed as
+# BILLING_TOKEN. Without the token, or when the report cannot be read, the answer is the self-hosted runner, so nothing ever stops
+# because of this job.
+#
+# This job itself runs on the self-hosted runner, so asking costs no hosted minutes.
+#
+# Caller usage:
+#   jobs:
+#     runner:
+#       uses: KiarashMinoo/.github/.github/workflows/reusable-select-runner.yml@<sha>
+#       secrets:
+#         BILLING_TOKEN: ${{ secrets.ACTIONS_BILLING_TOKEN }}
+#     scan:
+#       needs: runner
+#       runs-on: ${{ needs.runner.outputs.runner }}
+
+on:
+  workflow_call:
+    inputs:
+      hosted-runner:
+        description: 'The GitHub-hosted runner label to use while minutes remain.'
+        type: string
+        default: 'ubuntu-latest'
+      self-hosted-runner:
+        description: 'The label to fall back to.'
+        type: string
+        default: 'self-hosted'
+      included-minutes:
+        description: 'GitHub-hosted Linux minutes included in the plan each month (Free plan for private repositories: 2000).'
+        type: number
+        default: 2000
+      reserve-minutes:
+        description: 'Minutes kept back: the switch happens this many minutes before the included ones run out, because usage is reported with a delay and jobs already queued still use minutes.'
+        type: number
+        default: 300
+      selector-runner:
+        description: 'Where this selection job runs.'
+        type: string
+        default: 'self-hosted'
+    secrets:
+      BILLING_TOKEN:
+        required: false
+    outputs:
+      runner:
+        description: 'The runner label to put in runs-on.'
+        value: ${{ jobs.select.outputs.runner }}
+      used-minutes:
+        description: 'GitHub-hosted Linux minutes used this calendar month, as reported (empty when unknown).'
+        value: ${{ jobs.select.outputs.used }}
+
+permissions: {}
+
+jobs:
+  select:
+    runs-on: ${{ inputs.selector-runner }}
+    timeout-minutes: 2
+    outputs:
+      runner: ${{ steps.pick.outputs.runner }}
+      used: ${{ steps.pick.outputs.used }}
+    steps:
+      - name: Pick the runner
+        id: pick
+        env:
+          BILLING_TOKEN: ${{ secrets.BILLING_TOKEN }}
+          ORG: ${{ github.repository_owner }}
+          HOSTED: ${{ inputs.hosted-runner }}
+          SELF_HOSTED: ${{ inputs.self-hosted-runner }}
+          INCLUDED: ${{ inputs.included-minutes }}
+          RESERVE: ${{ inputs.reserve-minutes }}
+        shell: bash
+        run: |
+          set -uo pipefail
+          choose() { echo "runner=$1" >> "$GITHUB_OUTPUT"; echo "used=$2" >> "$GITHUB_OUTPUT"; echo "Runner: $1 ($3)"; }
+
+          if [ -z "${BILLING_TOKEN}" ]; then
+            choose "$SELF_HOSTED" "" "no BILLING_TOKEN: usage unknown"; exit 0
+          fi
+
+          year=$(date -u +%Y); month=$(date -u +%-m)
+          report=$(curl -sS --fail --max-time 20 \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${BILLING_TOKEN}" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/organizations/${ORG}/settings/billing/usage?year=${year}&month=${month}") || {
+            choose "$SELF_HOSTED" "" "the usage report could not be read"; exit 0; }
+
+          # Sum the GitHub-hosted Linux minutes of this month (product "actions", a Linux SKU, unit "minutes").
+          used=$(printf '%s' "$report" | python3 -c '
+          import json, sys
+          items = json.load(sys.stdin).get("usageItems", [])
+          total = sum(float(i.get("quantity", 0)) for i in items
+                      if str(i.get("product", "")).lower() == "actions"
+                      and "linux" in str(i.get("sku", "")).lower()
+                      and str(i.get("unitType", "")).lower() == "minutes")
+          print(int(total))
+          ') || { choose "$SELF_HOSTED" "" "the usage report could not be parsed"; exit 0; }
+
+          limit=$(( INCLUDED - RESERVE ))
+          if [ "$used" -lt "$limit" ]; then
+            choose "$HOSTED" "$used" "${used} of ${INCLUDED} minutes used, switch at ${limit}"
+          else
+            choose "$SELF_HOSTED" "$used" "${used} of ${INCLUDED} minutes used, at or past ${limit}"
+          fi

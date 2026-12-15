@@ -33,8 +33,8 @@ concurrency:
 
 jobs:
   pr-agent:
-    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
-    timeout-minutes: 8
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 15
 
     steps:
       - name: Stagger provider requests
@@ -47,7 +47,7 @@ jobs:
           sleep "$delay"
 
       - name: PR Agent Review
-        uses: The-PR-Agent/pr-agent@v0.48.0
+        uses: The-PR-Agent/pr-agent@v0.51.0
 
         env:
           # =====================================================
@@ -58,17 +58,54 @@ jobs:
           NVIDIA_NIM_API_KEY: ${{ secrets.NVIDIA_NIM_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
 
-          # Keep the OpenRouter prefix for LiteLLM. The provider behind the
-          # first fallback differs from the primary model's provider.
-          CONFIG.MODEL: openrouter/google/gemma-4-31b-it:free
+          # =====================================================
+          # Provider Routing
+          # Keep the global OpenAI base unset so LiteLLM can route each
+          # fallback by provider prefix:
+          # - openrouter/... -> OpenRouter
+          # - nvidia_nim/... -> direct NVIDIA NIM
+          # =====================================================
+
+          # =====================================================
+          # Primary Model (Fastest Free)
+          # Free models were checked against OpenRouter's /api/v1/models
+          # (":free" slugs) and NVIDIA's /v1/models, then each slug got a live
+          # chat completion, on 11 December 2026. Removed after that test:
+          # nvidia_nim google/gemma-3-12b-it (404), nvidia_nim z-ai/glm-5.3-flash
+          # (no reply within 45s) and the OpenRouter ultra :free slug (502).
+          # A second test with a ~9.8k-token review prompt (no output cap)
+          # also removed nvidia_nim minimax-m3.1-flash, kimi-k3.1-pro,
+          # mistral-large-4 and nemotron-3-nano-omni (no reply in 125s) and
+          # the OpenRouter nano-omni :free slug (267s). Measured latencies:
+          # laguna 12s, lightning:free 27s, super-vl:free 37s, free router
+          # 40s, lightning NIM 42s, super-vl NIM 57s, ultra NIM 57s, muse 60s.
+          # Free slugs are withdrawn or moved to paid often; when a run
+          # fails with 404 or 410 on every model, check both lists again.
+          # =====================================================
+          CONFIG.MODEL: nvidia_nim/poolside/laguna-xs-2.1
+
+          # =====================================================
+          # Extended Fallback Models
+          # Fast models first, the largest last (they may exceed
+          # CONFIG.AI_TIMEOUT). Providers alternate so a quota or outage on
+          # one endpoint falls through to the other quickly. The last entry
+          # is OpenRouter's router, which picks any free model still served.
+          # =====================================================
           CONFIG.FALLBACK_MODELS: >
             [
               "openrouter/nvidia/nemotron-3.5-lightning:free",
-              "openrouter/google/gemma-4-26b-a4b-it:free"
+              "openrouter/nvidia/nemotron-3.5-super-vl:free",
+              "openrouter/openrouter/free",
+              "nvidia_nim/nvidia/nemotron-3.5-lightning-30b-a3b",
+              "nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b",
+              "nvidia_nim/nvidia/nemotron-3-ultra-550b-a55b",
+              "openrouter/meta/muse-ember-1.1:free",
+              "openrouter/google/gemma-4-26b-a4b-it:free",
+              "openrouter/google/gemma-4-31b-it:free"
             ]
 
           LITELLM.DROP_PARAMS: "true"
-          CONFIG.AI_TIMEOUT: "30"
+          CONFIG.AI_TIMEOUT: "75"
 
           # Retry GitHub API secondary-rate-limit responses independently of
           # model-provider failover.
@@ -79,9 +116,9 @@ jobs:
           # =====================================================
           CONFIG.MAX_DESCRIPTION_TOKENS: "300"
 
-          CONFIG.CUSTOM_MODEL_MAX_TOKENS: "12000"
-          CONFIG.MAX_MODEL_TOKENS: "12000"
-          CONFIG.MAX_CONTEXT_TOKENS: "16000"
+          CONFIG.CUSTOM_MODEL_MAX_TOKENS: "32000"
+          CONFIG.MAX_MODEL_TOKENS: "32000"
+          CONFIG.MAX_CONTEXT_TOKENS: "32000"
 
           CONFIG.TEMPERATURE: "0"
 
@@ -172,4 +209,4 @@ jobs:
       # Self-hosted runners keep their workspace between jobs: empty it when the job ends, whatever its result.
       - name: Clean the runner
         if: ${{ always() && inputs.runner == 'self-hosted' }}
-        uses: atos-actions/clean-self-hosted-runner@4e721c03ebc4eef7beeed088ad4062e3790ef2ae # v1.4.43
+        uses: atos-actions/clean-self-hosted-runner@0fcc79d4054286bfad427500abfbf4c518b2457b # v1.4.48
