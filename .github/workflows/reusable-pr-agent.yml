@@ -104,12 +104,6 @@ jobs:
               "openrouter/google/gemma-4-31b-it:free"
             ]
 
-          # =====================================================
-          # LiteLLM Reliability
-          # PR-Agent v0.39 sends 429s and quota-related 403s directly to the
-          # fallback list. Put a different provider first so a provider-wide
-          # quota failure does not hammer every model on the same endpoint.
-          # =====================================================
           LITELLM.DROP_PARAMS: "true"
           CONFIG.AI_TIMEOUT: "75"
 
