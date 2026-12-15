@@ -33,7 +33,9 @@ concurrency:
 
 jobs:
   pr-agent:
-    runs-on: ${{ inputs.runner }}
+    # inputs.runner is empty when this file runs for its own pull_request event
+    # (input defaults apply only to workflow_call); use the same default.
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: 15
 
     steps:
@@ -116,6 +118,28 @@ jobs:
           # Retry GitHub API secondary-rate-limit responses independently of
           # model-provider failover.
           GITHUB.RATELIMIT_RETRIES: "5"
+
+          # =====================================================
+          # Review on push (pull_request synchronize)
+          # PR-Agent's GitHub Action skips synchronize unless the push trigger
+          # is on; with it on, it runs PUSH_COMMANDS instead of the opened /
+          # reopened / ready_for_review tools (describe, review, improve).
+          # Only /review runs on a push, so a push costs one model call and
+          # leaves the PR description alone. The value must be a list: a
+          # missing key falls back to github_app.push_commands, which is
+          # ["/describe", "/review"]. Merge commits and bot pushes are
+          # skipped by PR-Agent's defaults
+          # (push_trigger_ignore_merge_commits / _bot_commits = true).
+          # =====================================================
+          GITHUB_ACTION_CONFIG.HANDLE_PUSH_TRIGGER: "true"
+          GITHUB_ACTION_CONFIG.PUSH_COMMANDS: '["/review"]'
+
+          # The review stays one persistent comment that each push edits in
+          # place (PR_REVIEWER.PERSISTENT_COMMENT defaults to true). Turn off
+          # the extra "Persistent review updated to latest commit" comment
+          # PR-Agent would otherwise add to the PR on every update.
+          PR_REVIEWER.PERSISTENT_COMMENT: "true"
+          PR_REVIEWER.FINAL_UPDATE_MESSAGE: "false"
 
           # =====================================================
           # Speed Optimizations
