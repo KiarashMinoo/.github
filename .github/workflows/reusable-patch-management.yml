@@ -198,6 +198,19 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      # The Dependency-Check action runs as root in a container and writes the reports as root. Writing them into the checkout left
+      # files the runner user could not remove, so the next job's checkout failed with EACCES. The report goes to a per-run folder
+      # under RUNNER_TEMP instead: the runner mounts it into the container as /github/runner_temp, and the action prefixes `out`
+      # with /github/workspace/, so the relative path reaches it from there. The checkout never holds root-owned files.
+      - name: Prepare the report folder
+        id: report
+        shell: bash
+        run: |
+          dir="$RUNNER_TEMP/owasp-dc-report-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          mkdir -p "$dir"
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+          echo "out=../runner_temp/owasp-dc-report-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+
       - name: Run OWASP Dependency-Check
         continue-on-error: true
         uses: dependency-check/Dependency-Check_Action@main
@@ -205,7 +218,7 @@ jobs:
           project: ${{ github.repository }}
           path: '.'
           format: 'ALL'
-          out: 'owasp-dc-report'
+          out: ${{ steps.report.outputs.out }}
           args: >
             --enableRetired
             --enableExperimental
@@ -219,12 +232,25 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: owasp-dependency-check-report
-          path: owasp-dc-report/
+          path: ${{ steps.report.outputs.dir }}/
           if-no-files-found: warn
+
+      - name: Find the SARIF report
+        id: sarif
+        if: always()
+        shell: bash
+        env:
+          SARIF_FILE: ${{ steps.report.outputs.dir }}/dependency-check-report.sarif
+        run: |
+          if [ -s "$SARIF_FILE" ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Check Code Scanning availability
         id: ghas
-        if: always() && hashFiles('owasp-dc-report/dependency-check-report.sarif') != ''
+        if: always() && steps.sarif.outputs.found == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.gh-token }}
@@ -236,30 +262,40 @@ jobs:
           [[ "$http" == "200" ]] && echo "enabled=true" >> "$GITHUB_OUTPUT" || echo "enabled=false" >> "$GITHUB_OUTPUT"
 
       - name: Upload OWASP DC SARIF to GitHub Security
-        if: always() && steps.ghas.outputs.enabled == 'true' && hashFiles('owasp-dc-report/dependency-check-report.sarif') != ''
+        if: always() && steps.ghas.outputs.enabled == 'true' && steps.sarif.outputs.found == 'true'
         uses: github/codeql-action/upload-sarif@v4
         with:
-          sarif_file: owasp-dc-report/dependency-check-report.sarif
+          sarif_file: ${{ steps.report.outputs.dir }}/dependency-check-report.sarif
           category: owasp-dependency-check
 
       - name: Check OWASP findings count
         id: owasp-findings
-        if: always() && hashFiles('owasp-dc-report/dependency-check-report.sarif') != ''
+        if: always() && steps.sarif.outputs.found == 'true'
         shell: bash
+        env:
+          SARIF_FILE: ${{ steps.report.outputs.dir }}/dependency-check-report.sarif
         run: |
           count=$(python3 -c "
-          import json
-          with open('owasp-dc-report/dependency-check-report.sarif') as f:
+          import json, os
+          with open(os.environ['SARIF_FILE']) as f:
               sarif = json.load(f)
           print(len(sarif.get('runs', [{}])[0].get('results', [])))
           " 2>/dev/null || echo "0")
           echo "cves_found=$([ "$count" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
-      # The Dependency-Check action runs in a container as root, so its report files are root-owned and the runner user can neither
-      # clean them nor check out over them next time ("EACCES ... unlink"). Hand the workspace back to the runner user first.
-      - name: Take back ownership of the workspace
-        if: ${{ always() && inputs.runner == 'self-hosted' }}
-        run: docker run --rm -v "$GITHUB_WORKSPACE:/w" alpine:3 chown -R "$(id -u):$(id -g)" /w
+      # The root-owned report files sit in this run's own folder, which the runner user cannot delete. After the upload and the
+      # SARIF steps have read them, remove that one folder from a throwaway container. Nothing else is touched, and a failure only
+      # warns: the files then stay out of the checkout and outside any job's workspace.
+      - name: Remove the report folder
+        if: ${{ always() && steps.report.outputs.dir != '' }}
+        shell: bash
+        env:
+          REPORT_DIR: ${{ steps.report.outputs.dir }}
+        run: |
+          parent="$(dirname "$REPORT_DIR")"
+          name="$(basename "$REPORT_DIR")"
+          docker run --rm -v "$parent:/p" alpine:3 rm -rf "/p/$name" \
+            || echo "::warning::Could not remove $REPORT_DIR; it holds only OWASP reports and sits outside the workspace."
 
       # Self-hosted runners keep their workspace between jobs: empty it when the job ends, whatever its result.
       - name: Clean the runner
