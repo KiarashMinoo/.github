@@ -92,7 +92,7 @@ jobs:
           fetch-depth: 0
 
       - name: Run TruffleHog
-        uses: trufflesecurity/trufflehog@v3.99.2
+        uses: trufflesecurity/trufflehog@v3.100.1
         with:
           path: ./
           base: ${{ github.event.before != '0000000000000000000000000000000000000000' && github.event.before || '' }}
@@ -107,7 +107,7 @@ jobs:
       # Self-hosted runners keep their workspace between jobs: empty it when the job ends, whatever its result.
       - name: Clean the runner
         if: ${{ always() && inputs.runner == 'self-hosted' }}
-        uses: atos-actions/clean-self-hosted-runner@4e721c03ebc4eef7beeed088ad4062e3790ef2ae # v1.4.43
+        uses: atos-actions/clean-self-hosted-runner@0fcc79d4054286bfad427500abfbf4c518b2457b # v1.4.48
   codeql:
     if: ${{ inputs.enable-codeql }}
     name: CodeQL (${{ matrix.language }})
@@ -233,7 +233,7 @@ jobs:
       # Self-hosted runners keep their workspace between jobs: empty it when the job ends, whatever its result.
       - name: Clean the runner
         if: ${{ always() && inputs.runner == 'self-hosted' }}
-        uses: atos-actions/clean-self-hosted-runner@4e721c03ebc4eef7beeed088ad4062e3790ef2ae # v1.4.43
+        uses: atos-actions/clean-self-hosted-runner@0fcc79d4054286bfad427500abfbf4c518b2457b # v1.4.48
   devskim:
     if: ${{ inputs.enable-devskim }}
     name: DevSkim SAST
@@ -299,7 +299,7 @@ jobs:
       # Self-hosted runners keep their workspace between jobs: empty it when the job ends, whatever its result.
       - name: Clean the runner
         if: ${{ always() && inputs.runner == 'self-hosted' }}
-        uses: atos-actions/clean-self-hosted-runner@4e721c03ebc4eef7beeed088ad4062e3790ef2ae # v1.4.43
+        uses: atos-actions/clean-self-hosted-runner@0fcc79d4054286bfad427500abfbf4c518b2457b # v1.4.48
   pr-security-gate:
     name: PR Security Gate (High/Critical)
     if: ${{ inputs.enable-pr-gate && github.event_name == 'pull_request' }}
@@ -369,5 +369,5 @@ jobs:
       # Self-hosted runners keep their workspace between jobs: empty it when the job ends, whatever its result.
       - name: Clean the runner
         if: ${{ always() && inputs.runner == 'self-hosted' }}
-        uses: atos-actions/clean-self-hosted-runner@4e721c03ebc4eef7beeed088ad4062e3790ef2ae # v1.4.43
+        uses: atos-actions/clean-self-hosted-runner@0fcc79d4054286bfad427500abfbf4c518b2457b # v1.4.48
 

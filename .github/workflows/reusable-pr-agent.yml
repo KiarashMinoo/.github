@@ -52,7 +52,7 @@ jobs:
         # Docker action: its Dockerfile is FROM pragent/pr-agent:github_action, a
         # rolling tag, so the code that runs can differ from v0.48.0. Pinning the
         # image by digest is a separate follow-up.
-        uses: The-PR-Agent/pr-agent@v0.48.0
+        uses: The-PR-Agent/pr-agent@v0.51.0
 
         env:
           # =====================================================
@@ -242,4 +242,4 @@ jobs:
       # Self-hosted runners keep their workspace between jobs: empty it when the job ends, whatever its result.
       - name: Clean the runner
         if: ${{ always() && inputs.runner == 'self-hosted' }}
-        uses: atos-actions/clean-self-hosted-runner@4e721c03ebc4eef7beeed088ad4062e3790ef2ae # v1.4.43
+        uses: atos-actions/clean-self-hosted-runner@0fcc79d4054286bfad427500abfbf4c518b2457b # v1.4.48
