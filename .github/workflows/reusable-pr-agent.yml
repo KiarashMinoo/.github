@@ -30,6 +30,9 @@ concurrency:
   # one review at a time so separate PRs cannot create a request burst.
   group: pr-agent-quota-${{ github.repository }}
   cancel-in-progress: false
+  # The default keeps only one pending run and cancels the one it replaces, so a
+  # burst of PRs would lose reviews.
+  queue: max
 
 jobs:
   pr-agent:
@@ -49,6 +52,9 @@ jobs:
           sleep "$delay"
 
       - name: PR Agent Review
+        # Total budget for every model call, below the job limit: a run that gets no
+        # answer fails here with a step timeout.
+        timeout-minutes: 11
         # Docker action: its Dockerfile is FROM pragent/pr-agent:github_action, a
         # rolling tag, so the code that runs can differ from v0.51.0. Pinning the
         # image by digest is a separate follow-up.
@@ -111,6 +117,10 @@ jobs:
 
           LITELLM.DROP_PARAMS: "true"
           CONFIG.AI_TIMEOUT: "75"
+          # A timed-out model hands over to the next fallback at once. By default
+          # PR-Agent calls the same model again, and the client retries on top of
+          # that: one slow model took 228s per call before the first fallback ran.
+          CONFIG.RETRY_SAME_MODEL_ON_TIMEOUT: "false"
 
           # Retry GitHub API secondary-rate-limit responses independently of
           # model-provider failover.
