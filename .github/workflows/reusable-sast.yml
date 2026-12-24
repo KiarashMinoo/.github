@@ -107,7 +107,7 @@ jobs:
       # Self-hosted runners keep their workspace between jobs: empty it when the job ends, whatever its result.
       - name: Clean the runner
         if: ${{ always() && inputs.runner == 'self-hosted' }}
-        uses: atos-actions/clean-self-hosted-runner@0fcc79d4054286bfad427500abfbf4c518b2457b # v1.4.48
+        uses: atos-actions/clean-self-hosted-runner@1c008225c8b2e639cc43692317d879d8acf3e7c2 # v1.4.49
   codeql:
     if: ${{ inputs.enable-codeql }}
     name: CodeQL (${{ matrix.language }})
@@ -233,7 +233,7 @@ jobs:
       # Self-hosted runners keep their workspace between jobs: empty it when the job ends, whatever its result.
       - name: Clean the runner
         if: ${{ always() && inputs.runner == 'self-hosted' }}
-        uses: atos-actions/clean-self-hosted-runner@0fcc79d4054286bfad427500abfbf4c518b2457b # v1.4.48
+        uses: atos-actions/clean-self-hosted-runner@1c008225c8b2e639cc43692317d879d8acf3e7c2 # v1.4.49
   devskim:
     if: ${{ inputs.enable-devskim }}
     name: DevSkim SAST
@@ -299,7 +299,7 @@ jobs:
       # Self-hosted runners keep their workspace between jobs: empty it when the job ends, whatever its result.
       - name: Clean the runner
         if: ${{ always() && inputs.runner == 'self-hosted' }}
-        uses: atos-actions/clean-self-hosted-runner@0fcc79d4054286bfad427500abfbf4c518b2457b # v1.4.48
+        uses: atos-actions/clean-self-hosted-runner@1c008225c8b2e639cc43692317d879d8acf3e7c2 # v1.4.49
   pr-security-gate:
     name: PR Security Gate (High/Critical)
     if: ${{ inputs.enable-pr-gate && github.event_name == 'pull_request' }}
@@ -369,5 +369,5 @@ jobs:
       # Self-hosted runners keep their workspace between jobs: empty it when the job ends, whatever its result.
       - name: Clean the runner
         if: ${{ always() && inputs.runner == 'self-hosted' }}
-        uses: atos-actions/clean-self-hosted-runner@0fcc79d4054286bfad427500abfbf4c518b2457b # v1.4.48
+        uses: atos-actions/clean-self-hosted-runner@1c008225c8b2e639cc43692317d879d8acf3e7c2 # v1.4.49
 
