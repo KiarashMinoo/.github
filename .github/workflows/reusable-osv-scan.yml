@@ -15,6 +15,10 @@ name: Reusable — Dependency Vulnerability Scan (OSV-Scanner)
 on:
   workflow_call:
     inputs:
+      runner:
+        description: Runner label for all jobs
+        type: string
+        default: ubuntu-latest
       osv-scanner-version:
         description: ghcr.io/google/osv-scanner image tag
         type: string
@@ -44,7 +48,7 @@ permissions:
 jobs:
   osv-scan:
     name: OSV-Scanner
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 20
     steps:
       - name: Checkout
